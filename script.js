@@ -1,6 +1,8 @@
+
 // ======================================
 // JIWA TUBE
-// FRONTEND VERSION 5.0
+// FRONTEND VERSION 5.1
+// RANGE STREAMING
 // NO ACCOUNT REQUIRED
 // ======================================
 
@@ -47,11 +49,11 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ======================================
 
   function showUploadModal() {
-    uploadModal.classList.add("show");
+    uploadModal?.classList.add("show");
   }
 
   function hideUploadModal() {
-    uploadModal.classList.remove("show");
+    uploadModal?.classList.remove("show");
   }
 
   openUpload?.addEventListener("click", showUploadModal);
@@ -65,7 +67,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   });
 
   // ======================================
-  // VIDEO CARD
+  // VIDEO PLAYER
   // ======================================
 
   function createVideoCard(video) {
@@ -76,11 +78,24 @@ document.addEventListener("DOMContentLoaded", async () => {
     card.dataset.category = video.category || "other";
 
     const player = document.createElement("video");
+
     player.className = "video-player";
-    player.src = video.video_url;
     player.controls = true;
     player.preload = "metadata";
     player.playsInline = true;
+    player.setAttribute("playsinline", "");
+    player.setAttribute("webkit-playsinline", "");
+
+    // 新しいRange対応配信API
+    player.src = video.video_url;
+
+    player.addEventListener("error", () => {
+      console.error(
+        "Video playback error:",
+        video.title,
+        player.error
+      );
+    });
 
     const info = document.createElement("div");
     info.className = "video-info";
@@ -213,7 +228,10 @@ document.addEventListener("DOMContentLoaded", async () => {
       videos = result.videos;
       renderVideos();
 
-      console.log("JIWA TUBE: Videos loaded", videos.length);
+      console.log(
+        "JIWA TUBE 5.1: Videos loaded",
+        videos.length
+      );
 
     } catch (error) {
       console.error("Video loading error:", error);
@@ -288,6 +306,11 @@ document.addEventListener("DOMContentLoaded", async () => {
       return;
     }
 
+    if (file.size > 50 * 1024 * 1024) {
+      alert("動画ファイルは50MB以下にしてください。");
+      return;
+    }
+
     const submitButton = uploadForm.querySelector(
       'button[type="submit"]'
     );
@@ -299,26 +322,16 @@ document.addEventListener("DOMContentLoaded", async () => {
       const formData = new FormData();
 
       formData.append("video", file);
-
-      formData.append(
-        "title",
-        titleInput.value.trim()
-      );
-
+      formData.append("title", titleInput.value.trim());
       formData.append(
         "uploader",
         uploaderInput.value.trim() || "匿名"
       );
-
       formData.append(
         "description",
         descriptionInput.value.trim()
       );
-
-      formData.append(
-        "category",
-        categoryInput.value
-      );
+      formData.append("category", categoryInput.value);
 
       const response = await fetch("/api/upload", {
         method: "POST",
@@ -368,7 +381,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // INITIALIZATION
   // ======================================
 
-  console.log("JIWA TUBE FRONTEND 5.0 — NO AUTH");
+  console.log("JIWA TUBE FRONTEND 5.1 — RANGE STREAMING");
 
   await loadVideos();
 
