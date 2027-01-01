@@ -4,7 +4,36 @@ const path = require("path");
 const multer = require("multer");
 const crypto = require("crypto");
 const { createClient } = require("@supabase/supabase-js");
+// ======================================
+// UPLOAD RATE LIMIT
+// ======================================
 
+const uploadAttempts = new Map();
+
+function uploadRateLimit(req, res, next) {
+  const ip = req.ip;
+  const now = Date.now();
+  const limit = 3;
+  const interval = 60 * 60 * 1000;
+
+  const attempts = uploadAttempts.get(ip) || [];
+
+  const recentAttempts = attempts.filter(
+    time => now - time < interval
+  );
+
+  if (recentAttempts.length >= limit) {
+    return res.status(429).json({
+      success: false,
+      message: "投稿回数の上限に達しました。1時間後に再度お試しください。"
+    });
+  }
+
+  recentAttempts.push(now);
+  uploadAttempts.set(ip, recentAttempts);
+
+  next();
+}
 const app = express();
 const PORT = process.env.PORT || 3000;
 
