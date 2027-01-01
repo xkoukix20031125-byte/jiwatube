@@ -524,7 +524,7 @@ app.post(
           description,
           category,
           file_path: fileName,
-          user_id: req.user.id
+          user_id: null
         })
         .select()
         .single();
