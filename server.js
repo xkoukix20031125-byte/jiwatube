@@ -1,7 +1,10 @@
+
 const express = require("express");
 const path = require("path");
 const multer = require("multer");
 const crypto = require("crypto");
+const { Readable } = require("stream");
+const { pipeline } = require("stream/promises");
 const { createClient } = require("@supabase/supabase-js");
 
 const app = express();
@@ -34,7 +37,6 @@ const supabase = createClient(supabaseUrl, supabaseKey, {
 
 // ======================================
 // UPLOAD RATE LIMIT
-// 1 IPにつき1時間に3回まで
 // ======================================
 
 const uploadAttempts = new Map();
@@ -94,9 +96,10 @@ app.get("/api/status", (req, res) => {
   res.json({
     success: true,
     service: "JIWA TUBE",
-    version: "5.0.0",
+    version: "5.1.0",
     storage: "connected",
-    authentication: "disabled"
+    authentication: "disabled",
+    streaming: "range-proxy"
   });
 });
 
@@ -116,28 +119,15 @@ app.get("/api/videos", async (req, res) => {
 
     if (error) throw error;
 
-    const videos = await Promise.all(
-      data.map(async video => {
-        const { data: signed, error: urlError } =
-          await supabase.storage
-            .from("videos")
-            .createSignedUrl(video.file_path, 3600);
-
-        if (urlError) {
-          console.error("URL error:", urlError);
-          return null;
-        }
-
-        return {
-          ...video,
-          video_url: signed.signedUrl
-        };
-      })
-    );
+    const videos = data.map(video => ({
+      ...video,
+      video_url:
+        `/api/videos/${encodeURIComponent(video.id)}/stream`
+    }));
 
     res.json({
       success: true,
-      videos: videos.filter(Boolean)
+      videos
     });
 
   } catch (error) {
@@ -147,6 +137,98 @@ app.get("/api/videos", async (req, res) => {
       success: false,
       message: "動画一覧の取得に失敗しました。"
     });
+  }
+});
+
+// ======================================
+// VIDEO STREAM
+// RANGE REQUEST PROXY
+// ======================================
+
+app.get("/api/videos/:id/stream", async (req, res) => {
+  try {
+    const videoId = req.params.id;
+
+    // 動画情報を取得
+    const { data: video, error: databaseError } =
+      await supabase
+        .from("videos")
+        .select("id, file_path")
+        .eq("id", videoId)
+        .single();
+
+    if (databaseError || !video) {
+      return res.status(404).json({
+        success: false,
+        message: "動画が見つかりません。"
+      });
+    }
+
+    // 署名付きURLを作成
+    const { data: signed, error: urlError } =
+      await supabase.storage
+        .from("videos")
+        .createSignedUrl(video.file_path, 3600);
+
+    if (urlError || !signed) {
+      throw urlError || new Error("Signed URL error");
+    }
+
+    // ブラウザからのRangeを中継
+    const headers = {};
+
+    if (req.headers.range) {
+      headers.Range = req.headers.range;
+    }
+
+    const upstream = await fetch(signed.signedUrl, {
+      method: "GET",
+      headers
+    });
+
+    // Supabase側のレスポンス情報を中継
+    res.status(upstream.status);
+
+    const copyHeaders = [
+      "content-type",
+      "content-length",
+      "content-range",
+      "accept-ranges",
+      "last-modified",
+      "etag"
+    ];
+
+    for (const header of copyHeaders) {
+      const value = upstream.headers.get(header);
+
+      if (value) {
+        res.setHeader(header, value);
+      }
+    }
+
+    res.setHeader("Cache-Control", "private, no-store");
+
+    if (!upstream.body) {
+      return res.end();
+    }
+
+    // 動画データをメモリに全保存せずストリーミング
+    await pipeline(
+      Readable.fromWeb(upstream.body),
+      res
+    );
+
+  } catch (error) {
+    console.error("Stream error:", error);
+
+    if (!res.headersSent) {
+      res.status(500).json({
+        success: false,
+        message: "動画の読み込みに失敗しました。"
+      });
+    } else {
+      res.destroy(error);
+    }
   }
 });
 
@@ -335,5 +417,5 @@ app.use((error, req, res, next) => {
 // ======================================
 
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`JIWA TUBE v5.0.0 running on port ${PORT}`);
+  console.log(`JIWA TUBE v5.1.0 running on port ${PORT}`);
 });
