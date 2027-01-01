@@ -1,28 +1,10 @@
-
 // ======================================
 // JIWA TUBE
-// FRONTEND VERSION 4.0
-// USERNAME + PASSWORD AUTH
+// FRONTEND VERSION 5.0
+// NO ACCOUNT REQUIRED
 // ======================================
 
 document.addEventListener("DOMContentLoaded", async () => {
-
-  // ======================================
-  // SUPABASE SETTINGS
-  // ======================================
-
-  const SUPABASE_URL = "https://belbzspjyvcovjobpkqv.supabase.co/";
-  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_PA8L0xv1iU4MfxeOpTIJnQ_yuHUkePK";
-
-  if (!window.supabase) {
-    alert("Supabase SDKを読み込めませんでした。");
-    return;
-  }
-
-  const supabaseClient = window.supabase.createClient(
-    SUPABASE_URL,
-    SUPABASE_PUBLISHABLE_KEY
-  );
 
   // ======================================
   // ELEMENTS
@@ -33,22 +15,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   const emptyUpload = document.getElementById("empty-upload");
   const closeUpload = document.getElementById("close-upload");
   const uploadForm = document.getElementById("upload-form");
-
-  const authModal = document.getElementById("auth-modal");
-  const openLogin = document.getElementById("open-login");
-  const closeAuth = document.getElementById("close-auth");
-  const authForm = document.getElementById("auth-form");
-
-  const authTitle = document.getElementById("auth-title");
-  const authDescription = document.getElementById("auth-description");
-  const authSubmit = document.getElementById("auth-submit");
-  const authSwitch = document.getElementById("auth-switch");
-  const authMessage = document.getElementById("auth-message");
-
-  const authUsername = document.getElementById("auth-username");
-  const authPassword = document.getElementById("auth-password");
-
-  const authArea = document.getElementById("auth-area");
 
   const searchInput = document.getElementById("search-input");
   const searchButton = document.getElementById("search-button");
@@ -65,8 +31,6 @@ document.addEventListener("DOMContentLoaded", async () => {
   let videos = [];
   let currentCategory = "all";
   let currentKeyword = "";
-  let currentUser = null;
-  let isRegisterMode = false;
 
   const categoryNames = {
     all: "おすすめの動画",
@@ -79,63 +43,10 @@ document.addEventListener("DOMContentLoaded", async () => {
   };
 
   // ======================================
-  // HELPERS
+  // MODALS
   // ======================================
 
-  function getDisplayName(user) {
-    return (
-      user?.user_metadata?.display_name ||
-      user?.user?.user_metadata?.display_name ||
-      user?.username ||
-      "ユーザー"
-    );
-  }
-
-  function showMessage(message, isError = false) {
-    authMessage.textContent = message;
-    authMessage.style.color = isError ? "#d93025" : "#188038";
-  }
-
-  function showAuthModal(register = false) {
-    isRegisterMode = register;
-
-    authForm.reset();
-    showMessage("");
-
-    authTitle.textContent = register ? "新規登録" : "ログイン";
-
-    authDescription.textContent = register
-      ? "JIWA TUBEのアカウントを作成しよう！"
-      : "JIWA TUBEにログインしよう！";
-
-    authSubmit.textContent = register
-      ? "アカウントを作成"
-      : "ログイン";
-
-    authSwitch.textContent = register
-      ? "すでにアカウントを持っている場合はこちら"
-      : "アカウントを持っていない場合はこちら";
-
-    authUsername.autocomplete = "username";
-
-    authPassword.autocomplete = register
-      ? "new-password"
-      : "current-password";
-
-    authModal.classList.add("show");
-  }
-
-  function hideAuthModal() {
-    authModal.classList.remove("show");
-  }
-
   function showUploadModal() {
-    if (!currentUser) {
-      showAuthModal(false);
-      showMessage("動画を投稿するにはログインしてください。", true);
-      return;
-    }
-
     uploadModal.classList.add("show");
   }
 
@@ -143,218 +54,11 @@ document.addEventListener("DOMContentLoaded", async () => {
     uploadModal.classList.remove("show");
   }
 
-  // ======================================
-  // AUTH UI
-  // ======================================
-
-  function updateAuthUI() {
-    authArea.innerHTML = "";
-
-    if (currentUser) {
-      const name = document.createElement("span");
-      name.className = "auth-user";
-      name.textContent = getDisplayName(currentUser);
-
-      const logoutButton = document.createElement("button");
-      logoutButton.className = "auth-button";
-      logoutButton.textContent = "ログアウト";
-
-      logoutButton.addEventListener("click", logout);
-
-      authArea.appendChild(name);
-      authArea.appendChild(logoutButton);
-
-      return;
-    }
-
-    const loginButton = document.createElement("button");
-    loginButton.className = "auth-button primary";
-    loginButton.textContent = "ログイン / 登録";
-
-    loginButton.addEventListener("click", () => {
-      showAuthModal(false);
-    });
-
-    authArea.appendChild(loginButton);
-  }
-
-  // ======================================
-  // SAVE SESSION
-  // ======================================
-
-  async function saveSession(session) {
-    if (!session?.access_token || !session?.refresh_token) {
-      throw new Error("ログイン情報を取得できませんでした。");
-    }
-
-    const { error } = await supabaseClient.auth.setSession({
-      access_token: session.access_token,
-      refresh_token: session.refresh_token
-    });
-
-    if (error) throw error;
-  }
-
-  // ======================================
-  // REGISTER / LOGIN
-  // ======================================
-
-  authSwitch.addEventListener("click", () => {
-    showAuthModal(!isRegisterMode);
-  });
-
-  openLogin?.addEventListener("click", () => {
-    showAuthModal(false);
-  });
-
-  closeAuth?.addEventListener("click", hideAuthModal);
-
-  authModal.addEventListener("click", event => {
-    if (event.target === authModal) {
-      hideAuthModal();
-    }
-  });
-
-  authForm.addEventListener("submit", async event => {
-    event.preventDefault();
-
-    const username = authUsername.value.trim();
-    const password = authPassword.value;
-
-    authSubmit.disabled = true;
-    authSubmit.textContent = "処理中...";
-
-    showMessage("");
-
-    try {
-      if (!username || username.length > 30) {
-        throw new Error("ユーザー名は1〜30文字で入力してください。");
-      }
-
-      if (password.length < 8 || password.length > 128) {
-        throw new Error("パスワードは8〜128文字で入力してください。");
-      }
-
-      const endpoint = isRegisterMode
-        ? "/api/auth/register"
-        : "/api/auth/login";
-
-      const response = await fetch(endpoint, {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json"
-        },
-        body: JSON.stringify({
-          username,
-          password
-        })
-      });
-
-      const result = await response.json();
-
-      if (!response.ok || !result.success) {
-        throw new Error(
-          result.message ||
-          (isRegisterMode
-            ? "アカウントの作成に失敗しました。"
-            : "ログインに失敗しました。")
-        );
-      }
-
-      await saveSession(result.session);
-
-      const { data, error } =
-        await supabaseClient.auth.getUser();
-
-      if (error) throw error;
-
-      currentUser = data.user;
-
-      // サーバーから返されたユーザー名も利用できるようにする
-      if (result.user?.username) {
-        currentUser = {
-          ...currentUser,
-          username: result.user.username
-        };
-      }
-
-      updateAuthUI();
-      hideAuthModal();
-
-      alert(
-        isRegisterMode
-          ? "アカウントを作成しました！"
-          : "ログインしました！"
-      );
-
-    } catch (error) {
-      console.error("Auth error:", error);
-      showMessage(
-        error.message || "認証に失敗しました。",
-        true
-      );
-
-    } finally {
-      authSubmit.disabled = false;
-      authSubmit.textContent = isRegisterMode
-        ? "アカウントを作成"
-        : "ログイン";
-    }
-  });
-
-  // ======================================
-  // LOGOUT
-  // ======================================
-
-  async function logout() {
-    const { error } = await supabaseClient.auth.signOut();
-
-    if (error) {
-      alert("ログアウトに失敗しました。");
-      console.error(error);
-      return;
-    }
-
-    currentUser = null;
-    updateAuthUI();
-    hideUploadModal();
-
-    alert("ログアウトしました。");
-  }
-
-  // ======================================
-  // SESSION
-  // ======================================
-
-  async function initializeAuth() {
-    const { data, error } =
-      await supabaseClient.auth.getSession();
-
-    if (error) {
-      console.error("Session error:", error);
-    }
-
-    currentUser = data?.session?.user || null;
-
-    updateAuthUI();
-
-    supabaseClient.auth.onAuthStateChange(
-      (_event, session) => {
-        currentUser = session?.user || null;
-        updateAuthUI();
-      }
-    );
-  }
-
-  // ======================================
-  // MODALS
-  // ======================================
-
   openUpload?.addEventListener("click", showUploadModal);
   emptyUpload?.addEventListener("click", showUploadModal);
   closeUpload?.addEventListener("click", hideUploadModal);
 
-  uploadModal.addEventListener("click", event => {
+  uploadModal?.addEventListener("click", event => {
     if (event.target === uploadModal) {
       hideUploadModal();
     }
@@ -484,6 +188,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   // ======================================
 
   async function loadVideos() {
+    if (!videoGrid) return;
+
     videoGrid.innerHTML = "";
 
     const loading = document.createElement("div");
@@ -553,7 +259,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       currentCategory = item.dataset.category || "all";
       currentKeyword = "";
 
-      searchInput.value = "";
+      if (searchInput) {
+        searchInput.value = "";
+      }
 
       renderVideos();
     });
@@ -561,19 +269,19 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   // ======================================
   // VIDEO UPLOAD
+  // NO LOGIN REQUIRED
   // ======================================
 
-  uploadForm.addEventListener("submit", async event => {
+  uploadForm?.addEventListener("submit", async event => {
     event.preventDefault();
 
-    if (!currentUser) {
-      hideUploadModal();
-      showAuthModal(false);
-      showMessage("投稿するにはログインしてください。", true);
-      return;
-    }
+    const fileInput = document.getElementById("video-file");
+    const titleInput = document.getElementById("video-title");
+    const uploaderInput = document.getElementById("uploader-name");
+    const descriptionInput = document.getElementById("video-description");
+    const categoryInput = document.getElementById("video-category");
 
-    const file = document.getElementById("video-file").files[0];
+    const file = fileInput?.files?.[0];
 
     if (!file) {
       alert("動画ファイルを選択してください。");
@@ -591,30 +299,31 @@ document.addEventListener("DOMContentLoaded", async () => {
       const formData = new FormData();
 
       formData.append("video", file);
+
       formData.append(
         "title",
-        document.getElementById("video-title").value.trim()
+        titleInput.value.trim()
       );
 
       formData.append(
-  　　　"uploader",
-  　　　document.getElementById("uploader-name").value.trim() || "匿名"
-　　　);
+        "uploader",
+        uploaderInput.value.trim() || "匿名"
+      );
 
       formData.append(
         "description",
-        document.getElementById("video-description").value.trim()
+        descriptionInput.value.trim()
       );
 
       formData.append(
         "category",
-        document.getElementById("video-category").value
+        categoryInput.value
       );
 
       const response = await fetch("/api/upload", {
-  method: "POST",
-  body: formData
-});
+        method: "POST",
+        body: formData
+      });
 
       const result = await response.json();
 
@@ -631,7 +340,10 @@ document.addEventListener("DOMContentLoaded", async () => {
 
       currentCategory = "all";
       currentKeyword = "";
-      searchInput.value = "";
+
+      if (searchInput) {
+        searchInput.value = "";
+      }
 
       navItems.forEach(item => {
         item.classList.toggle(
@@ -656,9 +368,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   // INITIALIZATION
   // ======================================
 
-  console.log("JIWA TUBE FRONTEND 4.0");
+  console.log("JIWA TUBE FRONTEND 5.0 — NO AUTH");
 
-  await initializeAuth();
   await loadVideos();
 
 });
