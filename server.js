@@ -72,10 +72,10 @@ app.get("/api/status", (req, res) => {
   res.json({
     success: true,
     service: "JIWA TUBE",
+    version: "2.0.0",
     storage: "connected"
   });
 });
-
 // 動画一覧取得
 app.get("/api/videos", async (req, res) => {
   try {
