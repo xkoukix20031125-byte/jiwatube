@@ -1,420 +1,328 @@
-/ ======================================
+
+// ======================================
 // JIWA TUBE
-// FRONTEND CONTROLS
-// ======================================
-const express = require("express");
-const path = require("path");
-const multer = require("multer");
-const crypto = require("crypto");
-const { createClient } = require("@supabase/supabase-js");
-
-const uploadModal = document.getElementById("upload-modal");
-const openUpload = document.getElementById("open-upload");
-const emptyUpload = document.getElementById("empty-upload");
-const closeUpload = document.getElementById("close-upload");
-const uploadForm = document.getElementById("upload-form");
-const app = express();
-const PORT = process.env.PORT || 3000;
-
-const searchInput = document.getElementById("search-input");
-const searchButton = document.getElementById("search-button");
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
-
-const videoGrid = document.getElementById("video-grid");
-const sectionTitle = document.getElementById("section-title");
-app.use(express.static(__dirname));
-
-let currentCategory = "all";
-const supabaseUrl = process.env.SUPABASE_URL;
-const supabaseKey = process.env.SUPABASE_SECRET_KEY;
-const uploadToken = process.env.UPLOAD_TOKEN;
-
-// ======================================
-// UPLOAD MODAL
+// FRONTEND VERSION 2.0
 // ======================================
 
-function showUploadModal() {
-  uploadModal.classList.add("show");
-}
+document.addEventListener("DOMContentLoaded", () => {
 
-function hideUploadModal() {
-  uploadModal.classList.remove("show");
-if (!supabaseUrl || !supabaseKey) {
-  console.error("Supabase environment variables are missing.");
-  process.exit(1);
-}
+  // ======================================
+  // ELEMENTS
+  // ======================================
 
-openUpload.addEventListener("click", showUploadModal);
-emptyUpload.addEventListener("click", showUploadModal);
-closeUpload.addEventListener("click", hideUploadModal);
+  const uploadModal = document.getElementById("upload-modal");
+  const openUpload = document.getElementById("open-upload");
+  const emptyUpload = document.getElementById("empty-upload");
+  const closeUpload = document.getElementById("close-upload");
+  const uploadForm = document.getElementById("upload-form");
 
-uploadModal.addEventListener("click", (event) => {
-  if (event.target === uploadModal) {
-    hideUploadModal();
-const supabase = createClient(supabaseUrl, supabaseKey);
+  const searchInput = document.getElementById("search-input");
+  const searchButton = document.getElementById("search-button");
 
-// 動画ファイルの受け取り設定
-const upload = multer({
-  storage: multer.memoryStorage(),
-  limits: {
-    fileSize: 50 * 1024 * 1024
-  },
-  fileFilter: (req, file, callback) => {
-    const allowedTypes = [
-      "video/mp4",
-      "video/webm",
-      "video/quicktime"
-    ];
+  const videoGrid = document.getElementById("video-grid");
+  const sectionTitle = document.getElementById("section-title");
 
-    if (!allowedTypes.includes(file.mimetype)) {
-      return callback(
-        new Error("MP4・WebM・MOV形式の動画を選択してください。")
-      );
-    if (!file.mimetype.startsWith("video/")) {
-      return callback(new Error("動画ファイルを選択してください。"));
+  const navItems = document.querySelectorAll(".nav-item");
+
+  // ======================================
+  // DATA
+  // ======================================
+
+  let videos = [];
+  let currentCategory = "all";
+  let currentKeyword = "";
+
+  const categoryNames = {
+    all: "おすすめの動画",
+    popular: "人気の動画",
+    new: "新着動画",
+    game: "ゲーム",
+    music: "音楽",
+    fun: "エンタメ",
+    other: "その他"
+  };
+
+  // ======================================
+  // UPLOAD MODAL
+  // ======================================
+
+  function showUploadModal() {
+    if (uploadModal) {
+      uploadModal.classList.add("show");
     }
-
-    callback(null, true);
-  }
-});
-
-// 投稿用の簡易認証
-// テスト専用。一般公開前には本格的な認証が必要。
-function checkUploadToken(req, res, next) {
-  const receivedToken = req.headers["x-upload-token"];
-// ======================================
-// SEARCH
-// ======================================
-
-  if (!uploadToken || !receivedToken ||
-      receivedToken !== uploadToken) {
-    return res.status(401).json({
-      success: false,
-      message: "投稿する権限がありません。"
-    });
-function searchVideos() {
-  const keyword = searchInput.value.trim();
-
-  if (!keyword) {
-    sectionTitle.textContent = "おすすめの動画";
-    return;
   }
 
-  next();
-}
-  sectionTitle.textContent = `「${keyword}」の検索結果`;
-
-  const cards = document.querySelectorAll(".video-card");
-  let count = 0;
-
-// トップページ
-  cards.forEach((card) => {
-    const title = card.dataset.title || "";
-
-    const matched = title
-      .toLowerCase()
-      .includes(keyword.toLowerCase());
-
-    card.style.display = matched ? "" : "none";
-app.get("/", (req, res) => {
-  res.sendFile(path.join(__dirname, "index.html"));
-});
-
-// 接続確認
-    if (matched) count++;
-app.get("/api/status", (req, res) => {
-  res.json({
-    success: true,
-@@ -76,175 +103,155 @@ app.get("/api/status", (req, res) => {
-  });
-});
-
-// 動画一覧取得
-app.get("/api/videos", async (req, res) => {
-  const empty = document.getElementById("search-empty");
-
-  if (empty) empty.remove();
-
-  if (count === 0) {
-    const message = document.createElement("div");
-    message.id = "search-empty";
-    message.className = "empty-state";
-    message.innerHTML = `
-      <div class="empty-icon">⌕</div>
-      <h3>動画が見つかりませんでした</h3>
-      <p>別のキーワードで検索してみてね。</p>
-    `;
-
-    videoGrid.appendChild(message);
+  function hideUploadModal() {
+    if (uploadModal) {
+      uploadModal.classList.remove("show");
+    }
   }
-}
-// 動画アップロード
-app.post("/api/upload", upload.single("video"), async (req, res) => {
-  try {
-    const { data, error } = await supabase
-    if (!req.file) {
-      return res.status(400).json({
-        success: false,
-        message: "動画ファイルがありません。"
-      });
-    }
 
-    const title = String(req.body.title || "").trim();
-    const uploader = String(req.body.uploader || "匿名").trim();
-    const description = String(req.body.description || "").trim();
-    const category = String(req.body.category || "other");
+  if (openUpload) {
+    openUpload.addEventListener("click", showUploadModal);
+  }
 
-    if (!title || title.length > 100) {
-      return res.status(400).json({
-        success: false,
-        message: "タイトルを入力してください（100文字以内）。"
-      });
-    }
+  if (emptyUpload) {
+    emptyUpload.addEventListener("click", showUploadModal);
+  }
 
-    const allowedCategories = ["game", "music", "fun", "other"];
+  if (closeUpload) {
+    closeUpload.addEventListener("click", hideUploadModal);
+  }
 
-    if (!allowedCategories.includes(category)) {
-      return res.status(400).json({
-        success: false,
-        message: "カテゴリーが不正です。"
-      });
-    }
-
-    const safeName = `${Date.now()}-${Math.random()
-      .toString(36).slice(2)}.mp4`;
-
-    const { error } = await supabase.storage
-      .from("videos")
-      .select(
-        "id, title, uploader, description, category, file_path, created_at"
-      )
-      .order("created_at", { ascending: false })
-      .limit(50);
-      .upload(safeName, req.file.buffer, {
-        contentType: req.file.mimetype,
-        upsert: false
-      });
-
-    if (error) throw error;
-
-    const videos = await Promise.all(
-      data.map(async (video) => {
-        const { data: signed, error: urlError } =
-          await supabase.storage
-            .from("videos")
-            .createSignedUrl(video.file_path, 3600);
-
-        if (urlError) {
-          console.error("URL error:", urlError);
-          return null;
-        }
-
-        return {
-          ...video,
-          video_url: signed.signedUrl
-        };
-      })
-    );
-
-    res.json({
-      success: true,
-      videos: videos.filter(Boolean)
-      message: "動画を保存しました。",
-      video: {
-        file: safeName,
-        title,
-        uploader,
-        description,
-        category
+  if (uploadModal) {
+    uploadModal.addEventListener("click", (event) => {
+      if (event.target === uploadModal) {
+        hideUploadModal();
       }
     });
+  }
 
-searchButton.addEventListener("click", searchVideos);
-  } catch (error) {
-    console.error("List error:", error);
-    console.error("Upload error:", error);
+  // ======================================
+  // VIDEO CARD
+  // ======================================
 
-searchInput.addEventListener("keydown", (event) => {
-  if (event.key === "Enter") {
-    searchVideos();
-    res.status(500).json({
-      success: false,
-      message: "動画一覧の取得に失敗しました。"
-      message: "動画の保存に失敗しました。"
+  function createVideoCard(video) {
+    const card = document.createElement("article");
+    card.className = "video-card";
+
+    card.dataset.title = video.title || "";
+    card.dataset.category = video.category || "other";
+
+    // Video player
+    const player = document.createElement("video");
+    player.className = "video-player";
+    player.src = video.video_url;
+    player.controls = true;
+    player.preload = "metadata";
+    player.playsInline = true;
+
+    // Information area
+    const info = document.createElement("div");
+    info.className = "video-info";
+
+    const title = document.createElement("h3");
+    title.className = "video-title";
+    title.textContent = video.title || "無題";
+
+    const uploader = document.createElement("p");
+    uploader.className = "video-meta";
+    uploader.textContent =
+      "投稿者：" + (video.uploader || "匿名");
+
+    const description = document.createElement("p");
+    description.className = "video-description";
+    description.textContent = video.description || "";
+
+    const category = document.createElement("span");
+    category.className = "video-category";
+    category.textContent =
+      categoryNames[video.category] || "その他";
+
+    info.appendChild(title);
+    info.appendChild(uploader);
+    info.appendChild(description);
+    info.appendChild(category);
+
+    card.appendChild(player);
+    card.appendChild(info);
+
+    return card;
+  }
+
+  // ======================================
+  // VIDEO DISPLAY
+  // ======================================
+
+  function renderVideos() {
+    if (!videoGrid) return;
+
+    videoGrid.innerHTML = "";
+
+    let filteredVideos = [...videos];
+
+    // Category filter
+    if (
+      currentCategory !== "all" &&
+      currentCategory !== "popular" &&
+      currentCategory !== "new"
+    ) {
+      filteredVideos = filteredVideos.filter(
+        video => video.category === currentCategory
+      );
+    }
+
+    // Keyword filter
+    if (currentKeyword) {
+      const keyword = currentKeyword.toLowerCase();
+
+      filteredVideos = filteredVideos.filter(video => {
+        const title = (video.title || "").toLowerCase();
+        const uploader = (video.uploader || "").toLowerCase();
+        const description = (video.description || "").toLowerCase();
+
+        return (
+          title.includes(keyword) ||
+          uploader.includes(keyword) ||
+          description.includes(keyword)
+        );
+      });
+    }
+
+    // Display title
+    if (sectionTitle) {
+      if (currentKeyword) {
+        sectionTitle.textContent =
+          `「${currentKeyword}」の検索結果`;
+      } else {
+        sectionTitle.textContent =
+          categoryNames[currentCategory] || "動画";
+      }
+    }
+
+    // Empty state
+    if (filteredVideos.length === 0) {
+      const empty = document.createElement("div");
+      empty.className = "empty-state";
+
+      const heading = document.createElement("h3");
+      heading.textContent = currentKeyword
+        ? "動画が見つかりませんでした"
+        : "まだ動画がありません";
+
+      const message = document.createElement("p");
+      message.textContent = currentKeyword
+        ? "別のキーワードで検索してみてね。"
+        : "新しい動画が投稿されると、ここに表示されます。";
+
+      empty.appendChild(heading);
+      empty.appendChild(message);
+
+      videoGrid.appendChild(empty);
+      return;
+    }
+
+    // Create cards
+    filteredVideos.forEach(video => {
+      videoGrid.appendChild(createVideoCard(video));
     });
   }
-});
 
-// 動画アップロード
-app.post(
-  "/api/upload",
-  checkUploadToken,
-  upload.single("video"),
-  async (req, res) => {
-    let uploadedFilePath = null;
+  // ======================================
+  // LOAD VIDEOS FROM SERVER
+  // ======================================
+
+  async function loadVideos() {
+    if (!videoGrid) return;
+
+    videoGrid.innerHTML = "";
+
+    const loading = document.createElement("div");
+    loading.className = "empty-state";
+    loading.textContent = "動画を読み込んでいます...";
+    videoGrid.appendChild(loading);
 
     try {
-      if (!req.file) {
-        return res.status(400).json({
-          success: false,
-          message: "動画ファイルがありません。"
-        });
+      const response = await fetch("/api/videos");
+
+      if (!response.ok) {
+        throw new Error("動画一覧の取得に失敗しました。");
       }
-// ======================================
-// CATEGORY
-// ======================================
 
-      const title = String(req.body.title || "").trim();
-      const uploader = String(req.body.uploader || "匿名").trim();
-      const description = String(req.body.description || "").trim();
-      const category = String(req.body.category || "other");
-const navItems = document.querySelectorAll(".nav-item");
+      const result = await response.json();
 
-      if (!title || title.length > 100) {
-        return res.status(400).json({
-          success: false,
-          message: "タイトルは1〜100文字で入力してください。"
-        });
+      if (!result.success || !Array.isArray(result.videos)) {
+        throw new Error("動画データが正しくありません。");
       }
-const categoryNames = {
-  all: "おすすめの動画",
-  popular: "人気の動画",
-  new: "新着動画",
-  game: "ゲーム",
-  music: "音楽",
-  fun: "エンタメ",
-  other: "その他"
-};
 
-      if (uploader.length > 30 || description.length > 1000) {
-        return res.status(400).json({
-          success: false,
-          message: "投稿者名または説明が長すぎます。"
-        });
-      }
-navItems.forEach((item) => {
-  item.addEventListener("click", () => {
-    navItems.forEach((nav) => nav.classList.remove("active"));
+      videos = result.videos;
 
-      const allowedCategories = [
-        "game",
-        "music",
-        "fun",
-        "other"
-      ];
+      renderVideos();
 
-      if (!allowedCategories.includes(category)) {
-        return res.status(400).json({
-          success: false,
-          message: "カテゴリーが不正です。"
-        });
-      }
-    item.classList.add("active");
-
-      const extensions = {
-        "video/mp4": "mp4",
-        "video/webm": "webm",
-        "video/quicktime": "mov"
-      };
-
-      const extension = extensions[req.file.mimetype];
-
-      const fileName =
-        `${Date.now()}-${crypto.randomUUID()}.${extension}`;
-
-      uploadedFilePath = fileName;
-
-      // Storageに動画を保存
-      const { error: storageError } = await supabase.storage
-        .from("videos")
-        .upload(fileName, req.file.buffer, {
-          contentType: req.file.mimetype,
-          upsert: false
-        });
-
-      if (storageError) throw storageError;
-
-      // データベースに動画情報を保存
-      const { data: video, error: databaseError } = await supabase
-        .from("videos")
-        .insert({
-          title,
-          uploader: uploader || "匿名",
-          description,
-          category,
-          file_path: fileName
-        })
-        .select()
-        .single();
-
-      if (databaseError) throw databaseError;
-
-      res.status(201).json({
-        success: true,
-        message: "動画を投稿しました！",
-        video
-      });
-    currentCategory = item.dataset.category;
+      console.log("JIWA TUBE: Videos loaded", videos.length);
 
     } catch (error) {
-      console.error("Upload error:", error);
-    sectionTitle.textContent =
-      categoryNames[currentCategory] || "動画";
-// Multerなどのエラー処理
-app.use((error, req, res, next) => {
-  console.error(error);
+      console.error("Video loading error:", error);
 
-      // DB保存に失敗した場合は動画ファイルも削除
-      if (uploadedFilePath) {
-        await supabase.storage
-          .from("videos")
-          .remove([uploadedFilePath]);
-      }
-    searchInput.value = "";
+      videoGrid.innerHTML = "";
 
-      res.status(500).json({
-        success: false,
-        message: "動画の投稿に失敗しました。"
-      });
+      const message = document.createElement("div");
+      message.className = "empty-state";
+      message.textContent =
+        "動画の読み込みに失敗しました。ページを再読み込みしてください。";
+
+      videoGrid.appendChild(message);
     }
   }
-);
-    const cards = document.querySelectorAll(".video-card");
 
-// エラー処理
-app.use((error, req, res, next) => {
-  console.error(error);
-    cards.forEach((card) => {
-      card.style.display = "";
+  // ======================================
+  // SEARCH
+  // ======================================
+
+  function searchVideos() {
+    currentKeyword = searchInput
+      ? searchInput.value.trim()
+      : "";
+
+    renderVideos();
+  }
+
+  if (searchButton) {
+    searchButton.addEventListener("click", searchVideos);
+  }
+
+  if (searchInput) {
+    searchInput.addEventListener("keydown", event => {
+      if (event.key === "Enter") {
+        searchVideos();
+      }
     });
+  }
 
-    const empty = document.getElementById("search-empty");
-    if (empty) empty.remove();
-  res.status(400).json({
-    success: false,
-    message: error.message || "リクエストに失敗しました。"
+  // ======================================
+  // CATEGORY
+  // ======================================
+
+  navItems.forEach(item => {
+    item.addEventListener("click", () => {
+
+      navItems.forEach(nav => {
+        nav.classList.remove("active");
+      });
+
+      item.classList.add("active");
+
+      currentCategory = item.dataset.category || "all";
+      currentKeyword = "";
+
+      if (searchInput) {
+        searchInput.value = "";
+      }
+
+      renderVideos();
+    });
   });
+
+  // ======================================
+  // UPLOAD FORM
+  // ======================================
+
+  if (uploadForm) {
+    uploadForm.addEventListener("submit", event => {
+      event.preventDefault();
+
+      alert(
+        "動画投稿機能は現在準備中です。\n次のアップデートで実装予定です！"
+      );
+    });
+  }
+
+  // ======================================
+  // INITIALIZATION
+  // ======================================
+
+  console.log("JIWA TUBE FRONTEND 2.0");
+
+  loadVideos();
+
 });
-
-// サーバー起動
-// ======================================
-// UPLOAD FORM
-// ======================================
-
-uploadForm.addEventListener("submit", (event) => {
-  event.preventDefault();
-
-  alert(
-    "現在は投稿画面のデザイン段階です。\n動画の保存機能はこれから実装します！"
-  );
-app.listen(PORT, "0.0.0.0", () => {
-  console.log(`JIWA TUBE running on port ${PORT}`);
-});
-
-// ======================================
-// INITIALIZATION
-// ======================================
-
-console.log("JIWA TUBE initialized!");
-console.log("Frontend version 1.0");
