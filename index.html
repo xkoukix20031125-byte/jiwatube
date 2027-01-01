@@ -167,30 +167,24 @@
       <button class="close-button" id="close-auth">×</button>
 
       <h2 id="auth-title">ログイン</h2>
+
       <p class="modal-description" id="auth-description">
         JIWA TUBEにログインしよう！
       </p>
 
       <form id="auth-form" class="auth-form">
 
-        <div id="username-field" hidden>
+        <div id="username-field">
           <label for="auth-username">ユーザー名</label>
           <input
             type="text"
             id="auth-username"
             maxlength="30"
-            placeholder="表示する名前"
+            placeholder="ユーザー名"
+            autocomplete="username"
+            required
           >
         </div>
-
-        <label for="auth-email">メールアドレス</label>
-        <input
-          type="email"
-          id="auth-email"
-          placeholder="example@email.com"
-          autocomplete="email"
-          required
-        >
 
         <label for="auth-password">パスワード</label>
         <input
@@ -198,6 +192,7 @@
           id="auth-password"
           placeholder="8文字以上"
           minlength="8"
+          maxlength="128"
           autocomplete="current-password"
           required
         >
@@ -230,16 +225,36 @@
       <form id="upload-form">
 
         <label>動画ファイル</label>
-        <input type="file" id="video-file" accept="video/mp4,video/webm,video/quicktime" required>
+        <input
+          type="file"
+          id="video-file"
+          accept="video/mp4,video/webm,video/quicktime"
+          required
+        >
 
         <label>動画タイトル</label>
-        <input type="text" id="video-title" maxlength="100" placeholder="動画のタイトル" required>
+        <input
+          type="text"
+          id="video-title"
+          maxlength="100"
+          placeholder="動画のタイトル"
+          required
+        >
 
         <label>投稿者名</label>
-        <input type="text" id="uploader-name" maxlength="30" placeholder="投稿者名">
+        <input
+          type="text"
+          id="uploader-name"
+          maxlength="30"
+          placeholder="投稿者名"
+        >
 
         <label>説明</label>
-        <textarea id="video-description" maxlength="1000" placeholder="動画の説明"></textarea>
+        <textarea
+          id="video-description"
+          maxlength="1000"
+          placeholder="動画の説明"
+        ></textarea>
 
         <label>カテゴリー</label>
         <select id="video-category">
