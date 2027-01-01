@@ -451,10 +451,7 @@ const upload = multer({
 
 app.post(
   "/api/upload",
-  requireLogin,
   upload.single("video"),
-  async (req, res) => {
-    let uploadedFilePath = null;
 
     try {
       if (!req.file) {
