@@ -626,12 +626,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       );
 
       const response = await fetch("/api/upload", {
-        method: "POST",
-        headers: {
-          Authorization: `Bearer ${accessToken}`
-        },
-        body: formData
-      });
+  method: "POST",
+  body: formData
+});
 
       const result = await response.json();
 
