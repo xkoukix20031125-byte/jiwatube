@@ -588,19 +588,6 @@ document.addEventListener("DOMContentLoaded", async () => {
     submitButton.textContent = "投稿中...";
 
     try {
-      const {
-        data: sessionData,
-        error: sessionError
-      } = await supabaseClient.auth.getSession();
-
-      if (sessionError) throw sessionError;
-
-      const accessToken = sessionData.session?.access_token;
-
-      if (!accessToken) {
-        throw new Error("ログイン情報がありません。再ログインしてください。");
-      }
-
       const formData = new FormData();
 
       formData.append("video", file);
