@@ -481,6 +481,7 @@ const upload = multer({
 
 app.post(
   "/api/upload",
+  uploadRateLimit,
   upload.single("video"),
   async (req, res) => {
     let uploadedFilePath = null;
