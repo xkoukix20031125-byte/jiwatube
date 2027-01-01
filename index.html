@@ -1,4 +1,3 @@
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -8,71 +7,9 @@
   <link rel="stylesheet" href="style.css">
 
   <style>
-    .auth-area {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-
-    .auth-button {
-      padding: 10px 16px;
-      border: none;
-      border-radius: 8px;
-      cursor: pointer;
-      font-weight: bold;
-      background: #eeeeee;
-      color: #222;
-    }
-
-    .auth-button.primary {
-      background: #ff4545;
-      color: white;
-    }
-
-    .auth-user {
-      font-size: 14px;
-      font-weight: bold;
-    }
-
-    .auth-form {
-      display: flex;
-      flex-direction: column;
-      gap: 12px;
-    }
-
-    .auth-form input {
-      width: 100%;
-      padding: 12px;
-      border: 1px solid #ccc;
-      border-radius: 7px;
-      box-sizing: border-box;
-    }
-
-    .auth-form label {
-      font-weight: bold;
-    }
-
-    .auth-switch {
-      border: none;
-      background: none;
-      color: #e04444;
-      cursor: pointer;
-      padding: 10px;
-    }
-
-    .auth-message {
-      font-size: 14px;
-      overflow-wrap: anywhere;
-    }
-
     @media (max-width: 700px) {
       .header {
         flex-wrap: wrap;
-      }
-
-      .auth-area {
-        width: 100%;
       }
     }
   </style>
@@ -91,12 +28,6 @@
     <div class="search-box">
       <input type="text" id="search-input" placeholder="動画を検索...">
       <button id="search-button">⌕</button>
-    </div>
-
-    <div class="auth-area" id="auth-area">
-      <button class="auth-button primary" id="open-login">
-        ログイン / 登録
-      </button>
     </div>
 
     <button class="upload-button" id="open-upload">
@@ -159,59 +90,6 @@
     </main>
   </div>
 
-  <!-- ログイン・登録画面 -->
-  <div class="modal" id="auth-modal">
-
-    <div class="modal-content">
-
-      <button class="close-button" id="close-auth">×</button>
-
-      <h2 id="auth-title">ログイン</h2>
-
-      <p class="modal-description" id="auth-description">
-        JIWA TUBEにログインしよう！
-      </p>
-
-      <form id="auth-form" class="auth-form">
-
-        <div id="username-field">
-          <label for="auth-username">ユーザー名</label>
-          <input
-            type="text"
-            id="auth-username"
-            maxlength="30"
-            placeholder="ユーザー名"
-            autocomplete="username"
-            required
-          >
-        </div>
-
-        <label for="auth-password">パスワード</label>
-        <input
-          type="password"
-          id="auth-password"
-          placeholder="8文字以上"
-          minlength="8"
-          maxlength="128"
-          autocomplete="current-password"
-          required
-        >
-
-        <button type="submit" class="submit-button" id="auth-submit">
-          ログイン
-        </button>
-
-      </form>
-
-      <p class="auth-message" id="auth-message"></p>
-
-      <button class="auth-switch" id="auth-switch">
-        アカウントを持っていない場合はこちら
-      </button>
-
-    </div>
-  </div>
-
   <!-- 投稿画面 -->
   <div class="modal" id="upload-modal">
 
@@ -224,7 +102,7 @@
 
       <form id="upload-form">
 
-        <label>動画ファイル</label>
+        <label for="video-file">動画ファイル</label>
         <input
           type="file"
           id="video-file"
@@ -232,7 +110,7 @@
           required
         >
 
-        <label>動画タイトル</label>
+        <label for="video-title">動画タイトル</label>
         <input
           type="text"
           id="video-title"
@@ -241,22 +119,22 @@
           required
         >
 
-        <label>投稿者名</label>
+        <label for="uploader-name">投稿者名</label>
         <input
           type="text"
           id="uploader-name"
           maxlength="30"
-          placeholder="投稿者名"
+          placeholder="投稿者名（空欄なら匿名）"
         >
 
-        <label>説明</label>
+        <label for="video-description">説明</label>
         <textarea
           id="video-description"
           maxlength="1000"
           placeholder="動画の説明"
         ></textarea>
 
-        <label>カテゴリー</label>
+        <label for="video-category">カテゴリー</label>
         <select id="video-category">
           <option value="other">その他</option>
           <option value="game">ゲーム</option>
@@ -271,9 +149,6 @@
       </form>
     </div>
   </div>
-
-  <!-- Supabase SDK -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 
   <!-- メインスクリプト -->
   <script src="script.js"></script>
