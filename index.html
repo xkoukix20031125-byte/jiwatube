@@ -6,11 +6,83 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>じわチューブ - JIWA TUBE</title>
   <link rel="stylesheet" href="style.css">
+
+  <style>
+    .auth-area {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .auth-button {
+      padding: 10px 16px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      font-weight: bold;
+      background: #eeeeee;
+      color: #222;
+    }
+
+    .auth-button.primary {
+      background: #ff4545;
+      color: white;
+    }
+
+    .auth-user {
+      font-size: 14px;
+      font-weight: bold;
+    }
+
+    .auth-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+
+    .auth-form input {
+      width: 100%;
+      padding: 12px;
+      border: 1px solid #ccc;
+      border-radius: 7px;
+      box-sizing: border-box;
+    }
+
+    .auth-form label {
+      font-weight: bold;
+    }
+
+    .auth-switch {
+      border: none;
+      background: none;
+      color: #e04444;
+      cursor: pointer;
+      padding: 10px;
+    }
+
+    .auth-message {
+      font-size: 14px;
+      overflow-wrap: anywhere;
+    }
+
+    @media (max-width: 700px) {
+      .header {
+        flex-wrap: wrap;
+      }
+
+      .auth-area {
+        width: 100%;
+      }
+    }
+  </style>
 </head>
+
 <body>
 
   <!-- ヘッダー -->
   <header class="header">
+
     <div class="logo">
       <span class="logo-icon">▶</span>
       <span>じわチューブ</span>
@@ -21,24 +93,36 @@
       <button id="search-button">⌕</button>
     </div>
 
+    <div class="auth-area" id="auth-area">
+      <button class="auth-button primary" id="open-login">
+        ログイン / 登録
+      </button>
+    </div>
+
     <button class="upload-button" id="open-upload">
       ＋ 動画を投稿
     </button>
+
   </header>
 
   <div class="layout">
 
     <!-- サイドバー -->
     <aside class="sidebar">
+
       <button class="nav-item active" data-category="all">⌂ ホーム</button>
       <button class="nav-item" data-category="popular">🔥 人気の動画</button>
       <button class="nav-item" data-category="new">🆕 新着動画</button>
+
       <div class="sidebar-line"></div>
+
       <p class="sidebar-title">カテゴリー</p>
+
       <button class="nav-item" data-category="game">🎮 ゲーム</button>
       <button class="nav-item" data-category="music">🎵 音楽</button>
       <button class="nav-item" data-category="fun">😂 エンタメ</button>
       <button class="nav-item" data-category="other">📁 その他</button>
+
     </aside>
 
     <!-- メイン -->
@@ -50,6 +134,7 @@
           <h1>動画を見よう。<br>動画を投稿しよう。</h1>
           <p>みんなで楽しむ、新しい動画コミュニティ。</p>
         </div>
+
         <div class="welcome-icon">▶</div>
       </section>
 
@@ -59,34 +144,99 @@
       </div>
 
       <section class="video-grid" id="video-grid">
+
         <div class="empty-state">
           <div class="empty-icon">▶</div>
           <h3>まだ動画がありません</h3>
           <p>最初の動画を投稿してみよう！</p>
-          <button class="upload-button" id="empty-upload">動画を投稿する</button>
+          <button class="upload-button" id="empty-upload">
+            動画を投稿する
+          </button>
         </div>
+
       </section>
 
     </main>
   </div>
 
+  <!-- ログイン・登録画面 -->
+  <div class="modal" id="auth-modal">
+
+    <div class="modal-content">
+
+      <button class="close-button" id="close-auth">×</button>
+
+      <h2 id="auth-title">ログイン</h2>
+      <p class="modal-description" id="auth-description">
+        JIWA TUBEにログインしよう！
+      </p>
+
+      <form id="auth-form" class="auth-form">
+
+        <div id="username-field" hidden>
+          <label for="auth-username">ユーザー名</label>
+          <input
+            type="text"
+            id="auth-username"
+            maxlength="30"
+            placeholder="表示する名前"
+          >
+        </div>
+
+        <label for="auth-email">メールアドレス</label>
+        <input
+          type="email"
+          id="auth-email"
+          placeholder="example@email.com"
+          autocomplete="email"
+          required
+        >
+
+        <label for="auth-password">パスワード</label>
+        <input
+          type="password"
+          id="auth-password"
+          placeholder="8文字以上"
+          minlength="8"
+          autocomplete="current-password"
+          required
+        >
+
+        <button type="submit" class="submit-button" id="auth-submit">
+          ログイン
+        </button>
+
+      </form>
+
+      <p class="auth-message" id="auth-message"></p>
+
+      <button class="auth-switch" id="auth-switch">
+        アカウントを持っていない場合はこちら
+      </button>
+
+    </div>
+  </div>
+
   <!-- 投稿画面 -->
   <div class="modal" id="upload-modal">
+
     <div class="modal-content">
+
       <button class="close-button" id="close-upload">×</button>
 
       <h2>動画を投稿</h2>
       <p class="modal-description">JIWA TUBEに動画を投稿しよう！</p>
 
       <form id="upload-form">
+
         <label>動画ファイル</label>
-        <input type="file" id="video-file" accept="video/*" required>
+        <input type="file" id="video-file" accept="video/mp4,video/webm,video/quicktime" required>
 
         <label>動画タイトル</label>
         <input type="text" id="video-title" maxlength="100" placeholder="動画のタイトル" required>
 
         <label>投稿者名</label>
-        <input type="text" id="uploader-name" maxlength="30" placeholder="匿名">
+        <input type="text" id="uploader-name" maxlength="30" placeholder="投稿者名">
 
         <label>説明</label>
         <textarea id="video-description" maxlength="1000" placeholder="動画の説明"></textarea>
@@ -99,11 +249,19 @@
           <option value="fun">エンタメ</option>
         </select>
 
-        <button type="submit" class="submit-button">投稿する</button>
+        <button type="submit" class="submit-button">
+          投稿する
+        </button>
+
       </form>
     </div>
   </div>
 
+  <!-- Supabase SDK -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
+  <!-- メインスクリプト -->
   <script src="script.js"></script>
+
 </body>
 </html>
