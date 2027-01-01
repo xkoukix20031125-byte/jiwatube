@@ -149,20 +149,8 @@ function authRateLimit(req, res, next) {
 // ======================================
 // SUPABASE AUTH JWT
 // ======================================
-
-async function requireLogin(req, res, next) {
-  try {
-    const authorization = req.headers.authorization || "";
-    const match = authorization.match(/^Bearer (.+)$/i);
-
-    if (!match) {
-      return res.status(401).json({
-        success: false,
-        message: "ログインしてください。"
-      });
-    }
-
-    const accessToken = match[1];
+　　
+　　const accessToken = match[1];
 
     const { data, error } =
       await supabase.auth.getUser(accessToken);
