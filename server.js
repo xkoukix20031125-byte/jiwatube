@@ -449,9 +449,12 @@ const upload = multer({
 // VIDEO UPLOAD
 // ======================================
 
+
 app.post(
   "/api/upload",
   upload.single("video"),
+  async (req, res) => {
+    let uploadedFilePath = null;
 
     try {
       if (!req.file) {
@@ -501,6 +504,13 @@ app.post(
       };
 
       const extension = extensions[req.file.mimetype];
+
+      if (!extension) {
+        return res.status(400).json({
+          success: false,
+          message: "対応していない動画形式です。"
+        });
+      }
 
       const fileName =
         `${Date.now()}-${crypto.randomUUID()}.${extension}`;
@@ -557,6 +567,7 @@ app.post(
     }
   }
 );
+
 
 // ======================================
 // ERROR HANDLING
