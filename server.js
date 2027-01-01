@@ -14,16 +14,21 @@ app.use(express.static(__dirname));
 
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_SECRET_KEY;
-const uploadToken = process.env.UPLOAD_TOKEN;
 
 if (!supabaseUrl || !supabaseKey) {
   console.error("Supabase environment variables are missing.");
   process.exit(1);
 }
 
-const supabase = createClient(supabaseUrl, supabaseKey);
+// サーバー専用Supabaseクライアント
+const supabase = createClient(supabaseUrl, supabaseKey, {
+  auth: {
+    autoRefreshToken: false,
+    persistSession: false
+  }
+});
 
-// 動画ファイルの受け取り設定
+// 動画ファイル設定
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -46,43 +51,78 @@ const upload = multer({
   }
 });
 
-// 投稿用の簡易認証
-// テスト専用。一般公開前には本格的な認証が必要。
-function checkUploadToken(req, res, next) {
-  const receivedToken = req.headers["x-upload-token"];
+// ======================================
+// SUPABASE AUTH 認証
+// ======================================
 
-  if (!uploadToken || !receivedToken ||
-      receivedToken !== uploadToken) {
-    return res.status(401).json({
+async function requireLogin(req, res, next) {
+  try {
+    const authorization = req.headers.authorization || "";
+    const match = authorization.match(/^Bearer (.+)$/i);
+
+    if (!match) {
+      return res.status(401).json({
+        success: false,
+        message: "ログインしてください。"
+      });
+    }
+
+    const accessToken = match[1];
+
+    const { data, error } = await supabase.auth.getUser(accessToken);
+
+    if (error || !data.user) {
+      return res.status(401).json({
+        success: false,
+        message: "ログイン情報が無効です。再ログインしてください。"
+      });
+    }
+
+    req.user = data.user;
+    next();
+
+  } catch (error) {
+    console.error("Authentication error:", error);
+
+    res.status(401).json({
       success: false,
-      message: "投稿する権限がありません。"
+      message: "認証に失敗しました。"
     });
   }
-
-  next();
 }
 
-// トップページ
+// ======================================
+// TOP PAGE
+// ======================================
+
 app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
 
-// 接続確認
+// ======================================
+// STATUS
+// ======================================
+
 app.get("/api/status", (req, res) => {
   res.json({
     success: true,
     service: "JIWA TUBE",
-    version: "2.0.0",
-    storage: "connected"
+    version: "3.0.0",
+    storage: "connected",
+    authentication: "supabase-auth"
   });
 });
-// 動画一覧取得
+
+// ======================================
+// VIDEO LIST
+// ======================================
+
 app.get("/api/videos", async (req, res) => {
   try {
     const { data, error } = await supabase
       .from("videos")
       .select(
-        "id, title, uploader, description, category, file_path, created_at"
+        "id, title, uploader, description, category, file_path, user_id, created_at"
       )
       .order("created_at", { ascending: false })
       .limit(50);
@@ -123,10 +163,14 @@ app.get("/api/videos", async (req, res) => {
   }
 });
 
-// 動画アップロード
+// ======================================
+// VIDEO UPLOAD
+// ログインユーザー限定
+// ======================================
+
 app.post(
   "/api/upload",
-  checkUploadToken,
+  requireLogin,
   upload.single("video"),
   async (req, res) => {
     let uploadedFilePath = null;
@@ -185,7 +229,7 @@ app.post(
 
       uploadedFilePath = fileName;
 
-      // Storageに動画を保存
+      // Storageに保存
       const { error: storageError } = await supabase.storage
         .from("videos")
         .upload(fileName, req.file.buffer, {
@@ -195,7 +239,7 @@ app.post(
 
       if (storageError) throw storageError;
 
-      // データベースに動画情報を保存
+      // DBに投稿情報を保存
       const { data: video, error: databaseError } = await supabase
         .from("videos")
         .insert({
@@ -203,7 +247,8 @@ app.post(
           uploader: uploader || "匿名",
           description,
           category,
-          file_path: fileName
+          file_path: fileName,
+          user_id: req.user.id
         })
         .select()
         .single();
@@ -219,11 +264,14 @@ app.post(
     } catch (error) {
       console.error("Upload error:", error);
 
-      // DB保存に失敗した場合は動画ファイルも削除
       if (uploadedFilePath) {
-        await supabase.storage
+        const { error: removeError } = await supabase.storage
           .from("videos")
           .remove([uploadedFilePath]);
+
+        if (removeError) {
+          console.error("Storage cleanup error:", removeError);
+        }
       }
 
       res.status(500).json({
@@ -234,7 +282,10 @@ app.post(
   }
 );
 
-// エラー処理
+// ======================================
+// ERROR HANDLING
+// ======================================
+
 app.use((error, req, res, next) => {
   console.error(error);
 
@@ -244,7 +295,10 @@ app.use((error, req, res, next) => {
   });
 });
 
-// サーバー起動
+// ======================================
+// START SERVER
+// ======================================
+
 app.listen(PORT, "0.0.0.0", () => {
   console.log(`JIWA TUBE running on port ${PORT}`);
 });
