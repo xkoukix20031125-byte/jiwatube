@@ -1,1 +1,109 @@
 
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>じわチューブ - JIWA TUBE</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+  <!-- ヘッダー -->
+  <header class="header">
+    <div class="logo">
+      <span class="logo-icon">▶</span>
+      <span>じわチューブ</span>
+    </div>
+
+    <div class="search-box">
+      <input type="text" id="search-input" placeholder="動画を検索...">
+      <button id="search-button">⌕</button>
+    </div>
+
+    <button class="upload-button" id="open-upload">
+      ＋ 動画を投稿
+    </button>
+  </header>
+
+  <div class="layout">
+
+    <!-- サイドバー -->
+    <aside class="sidebar">
+      <button class="nav-item active" data-category="all">⌂ ホーム</button>
+      <button class="nav-item" data-category="popular">🔥 人気の動画</button>
+      <button class="nav-item" data-category="new">🆕 新着動画</button>
+      <div class="sidebar-line"></div>
+      <p class="sidebar-title">カテゴリー</p>
+      <button class="nav-item" data-category="game">🎮 ゲーム</button>
+      <button class="nav-item" data-category="music">🎵 音楽</button>
+      <button class="nav-item" data-category="fun">😂 エンタメ</button>
+      <button class="nav-item" data-category="other">📁 その他</button>
+    </aside>
+
+    <!-- メイン -->
+    <main class="main">
+
+      <section class="welcome">
+        <div>
+          <span class="welcome-label">WELCOME TO JIWA TUBE</span>
+          <h1>動画を見よう。<br>動画を投稿しよう。</h1>
+          <p>みんなで楽しむ、新しい動画コミュニティ。</p>
+        </div>
+        <div class="welcome-icon">▶</div>
+      </section>
+
+      <div class="section-heading">
+        <h2 id="section-title">おすすめの動画</h2>
+        <span>VIDEO COLLECTION</span>
+      </div>
+
+      <section class="video-grid" id="video-grid">
+        <div class="empty-state">
+          <div class="empty-icon">▶</div>
+          <h3>まだ動画がありません</h3>
+          <p>最初の動画を投稿してみよう！</p>
+          <button class="upload-button" id="empty-upload">動画を投稿する</button>
+        </div>
+      </section>
+
+    </main>
+  </div>
+
+  <!-- 投稿画面 -->
+  <div class="modal" id="upload-modal">
+    <div class="modal-content">
+      <button class="close-button" id="close-upload">×</button>
+
+      <h2>動画を投稿</h2>
+      <p class="modal-description">JIWA TUBEに動画を投稿しよう！</p>
+
+      <form id="upload-form">
+        <label>動画ファイル</label>
+        <input type="file" id="video-file" accept="video/*" required>
+
+        <label>動画タイトル</label>
+        <input type="text" id="video-title" maxlength="100" placeholder="動画のタイトル" required>
+
+        <label>投稿者名</label>
+        <input type="text" id="uploader-name" maxlength="30" placeholder="匿名">
+
+        <label>説明</label>
+        <textarea id="video-description" maxlength="1000" placeholder="動画の説明"></textarea>
+
+        <label>カテゴリー</label>
+        <select id="video-category">
+          <option value="other">その他</option>
+          <option value="game">ゲーム</option>
+          <option value="music">音楽</option>
+          <option value="fun">エンタメ</option>
+        </select>
+
+        <button type="submit" class="submit-button">投稿する</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="script.js"></script>
+</body>
+</html>
