@@ -1,8 +1,8 @@
 
 // ======================================
 // JIWA TUBE
-// FRONTEND VERSION 3.0
-// SUPABASE AUTH + VIDEO UPLOAD
+// FRONTEND VERSION 4.0
+// USERNAME + PASSWORD AUTH
 // ======================================
 
 document.addEventListener("DOMContentLoaded", async () => {
@@ -13,14 +13,6 @@ document.addEventListener("DOMContentLoaded", async () => {
 
   const SUPABASE_URL = "https://belbzspjyvcovjobpkqv.supabase.co/";
   const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_PA8L0xv1iU4MfxeOpTIJnQ_yuHUkePK";
-
-  if (
-    SUPABASE_URL.includes("ここに") ||
-    SUPABASE_PUBLISHABLE_KEY.includes("ここに")
-  ) {
-    alert("script.jsのSupabase設定を確認してください。");
-    return;
-  }
 
   if (!window.supabase) {
     alert("Supabase SDKを読み込めませんでした。");
@@ -52,11 +44,9 @@ document.addEventListener("DOMContentLoaded", async () => {
   const authSubmit = document.getElementById("auth-submit");
   const authSwitch = document.getElementById("auth-switch");
   const authMessage = document.getElementById("auth-message");
-  const usernameField = document.getElementById("username-field");
 
-  const authEmail = document.getElementById("auth-email");
-  const authPassword = document.getElementById("auth-password");
   const authUsername = document.getElementById("auth-username");
+  const authPassword = document.getElementById("auth-password");
 
   const authArea = document.getElementById("auth-area");
 
@@ -95,7 +85,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   function getDisplayName(user) {
     return (
       user?.user_metadata?.display_name ||
-      user?.email?.split("@")[0] ||
+      user?.user?.user_metadata?.display_name ||
+      user?.username ||
       "ユーザー"
     );
   }
@@ -117,14 +108,15 @@ document.addEventListener("DOMContentLoaded", async () => {
       ? "JIWA TUBEのアカウントを作成しよう！"
       : "JIWA TUBEにログインしよう！";
 
-    authSubmit.textContent = register ? "アカウントを作成" : "ログイン";
+    authSubmit.textContent = register
+      ? "アカウントを作成"
+      : "ログイン";
 
     authSwitch.textContent = register
       ? "すでにアカウントを持っている場合はこちら"
       : "アカウントを持っていない場合はこちら";
 
-    usernameField.hidden = !register;
-    authUsername.required = register;
+    authUsername.autocomplete = "username";
 
     authPassword.autocomplete = register
       ? "new-password"
@@ -187,6 +179,23 @@ document.addEventListener("DOMContentLoaded", async () => {
   }
 
   // ======================================
+  // SAVE SESSION
+  // ======================================
+
+  async function saveSession(session) {
+    if (!session?.access_token || !session?.refresh_token) {
+      throw new Error("ログイン情報を取得できませんでした。");
+    }
+
+    const { error } = await supabaseClient.auth.setSession({
+      access_token: session.access_token,
+      refresh_token: session.refresh_token
+    });
+
+    if (error) throw error;
+  }
+
+  // ======================================
   // REGISTER / LOGIN
   // ======================================
 
@@ -209,9 +218,8 @@ document.addEventListener("DOMContentLoaded", async () => {
   authForm.addEventListener("submit", async event => {
     event.preventDefault();
 
-    const email = authEmail.value.trim();
-    const password = authPassword.value;
     const username = authUsername.value.trim();
+    const password = authPassword.value;
 
     authSubmit.disabled = true;
     authSubmit.textContent = "処理中...";
@@ -219,59 +227,72 @@ document.addEventListener("DOMContentLoaded", async () => {
     showMessage("");
 
     try {
-      if (isRegisterMode) {
-
-        if (!username || username.length > 30) {
-          throw new Error("ユーザー名は1〜30文字で入力してください。");
-        }
-
-        const { data, error } =
-          await supabaseClient.auth.signUp({
-            email,
-            password,
-            options: {
-              data: {
-                display_name: username
-              }
-            }
-          });
-
-        if (error) throw error;
-
-        if (data.session) {
-          currentUser = data.user;
-          updateAuthUI();
-          hideAuthModal();
-
-          alert("アカウントを作成しました！");
-        } else {
-          showMessage(
-            "登録を受け付けました。メール確認設定がOFFか確認してください。",
-            false
-          );
-        }
-
-      } else {
-
-        const { data, error } =
-          await supabaseClient.auth.signInWithPassword({
-            email,
-            password
-          });
-
-        if (error) throw error;
-
-        currentUser = data.user;
-
-        updateAuthUI();
-        hideAuthModal();
-
-        alert("ログインしました！");
+      if (!username || username.length > 30) {
+        throw new Error("ユーザー名は1〜30文字で入力してください。");
       }
+
+      if (password.length < 8 || password.length > 128) {
+        throw new Error("パスワードは8〜128文字で入力してください。");
+      }
+
+      const endpoint = isRegisterMode
+        ? "/api/auth/register"
+        : "/api/auth/login";
+
+      const response = await fetch(endpoint, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+          username,
+          password
+        })
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message ||
+          (isRegisterMode
+            ? "アカウントの作成に失敗しました。"
+            : "ログインに失敗しました。")
+        );
+      }
+
+      await saveSession(result.session);
+
+      const { data, error } =
+        await supabaseClient.auth.getUser();
+
+      if (error) throw error;
+
+      currentUser = data.user;
+
+      // サーバーから返されたユーザー名も利用できるようにする
+      if (result.user?.username) {
+        currentUser = {
+          ...currentUser,
+          username: result.user.username
+        };
+      }
+
+      updateAuthUI();
+      hideAuthModal();
+
+      alert(
+        isRegisterMode
+          ? "アカウントを作成しました！"
+          : "ログインしました！"
+      );
 
     } catch (error) {
       console.error("Auth error:", error);
-      showMessage(error.message || "認証に失敗しました。", true);
+      showMessage(
+        error.message || "認証に失敗しました。",
+        true
+      );
 
     } finally {
       authSubmit.disabled = false;
@@ -314,6 +335,7 @@ document.addEventListener("DOMContentLoaded", async () => {
     }
 
     currentUser = data?.session?.user || null;
+
     updateAuthUI();
 
     supabaseClient.auth.onAuthStateChange(
@@ -651,7 +673,7 @@ document.addEventListener("DOMContentLoaded", async () => {
   // INITIALIZATION
   // ======================================
 
-  console.log("JIWA TUBE FRONTEND 3.0");
+  console.log("JIWA TUBE FRONTEND 4.0");
 
   await initializeAuth();
   await loadVideos();
