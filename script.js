@@ -597,10 +597,9 @@ document.addEventListener("DOMContentLoaded", async () => {
       );
 
       formData.append(
-        "uploader",
-        document.getElementById("uploader-name").value.trim() ||
-        getDisplayName(currentUser)
-      );
+  　　　"uploader",
+  　　　document.getElementById("uploader-name").value.trim() || "匿名"
+　　　);
 
       formData.append(
         "description",
