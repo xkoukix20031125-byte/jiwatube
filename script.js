@@ -1,10 +1,36 @@
 
 // ======================================
 // JIWA TUBE
-// FRONTEND VERSION 2.0
+// FRONTEND VERSION 3.0
+// SUPABASE AUTH + VIDEO UPLOAD
 // ======================================
 
-document.addEventListener("DOMContentLoaded", () => {
+document.addEventListener("DOMContentLoaded", async () => {
+
+  // ======================================
+  // SUPABASE SETTINGS
+  // ======================================
+
+  const SUPABASE_URL = "https://belbzspjyvcovjobpkqv.supabase.co/";
+  const SUPABASE_PUBLISHABLE_KEY = "sb_publishable_PA8L0xv1iU4MfxeOpTIJnQ_yuHUkePK";
+
+  if (
+    SUPABASE_URL.includes("ここに") ||
+    SUPABASE_PUBLISHABLE_KEY.includes("ここに")
+  ) {
+    alert("script.jsのSupabase設定を確認してください。");
+    return;
+  }
+
+  if (!window.supabase) {
+    alert("Supabase SDKを読み込めませんでした。");
+    return;
+  }
+
+  const supabaseClient = window.supabase.createClient(
+    SUPABASE_URL,
+    SUPABASE_PUBLISHABLE_KEY
+  );
 
   // ======================================
   // ELEMENTS
@@ -15,6 +41,24 @@ document.addEventListener("DOMContentLoaded", () => {
   const emptyUpload = document.getElementById("empty-upload");
   const closeUpload = document.getElementById("close-upload");
   const uploadForm = document.getElementById("upload-form");
+
+  const authModal = document.getElementById("auth-modal");
+  const openLogin = document.getElementById("open-login");
+  const closeAuth = document.getElementById("close-auth");
+  const authForm = document.getElementById("auth-form");
+
+  const authTitle = document.getElementById("auth-title");
+  const authDescription = document.getElementById("auth-description");
+  const authSubmit = document.getElementById("auth-submit");
+  const authSwitch = document.getElementById("auth-switch");
+  const authMessage = document.getElementById("auth-message");
+  const usernameField = document.getElementById("username-field");
+
+  const authEmail = document.getElementById("auth-email");
+  const authPassword = document.getElementById("auth-password");
+  const authUsername = document.getElementById("auth-username");
+
+  const authArea = document.getElementById("auth-area");
 
   const searchInput = document.getElementById("search-input");
   const searchButton = document.getElementById("search-button");
@@ -31,6 +75,8 @@ document.addEventListener("DOMContentLoaded", () => {
   let videos = [];
   let currentCategory = "all";
   let currentKeyword = "";
+  let currentUser = null;
+  let isRegisterMode = false;
 
   const categoryNames = {
     all: "おすすめの動画",
@@ -43,40 +89,254 @@ document.addEventListener("DOMContentLoaded", () => {
   };
 
   // ======================================
-  // UPLOAD MODAL
+  // HELPERS
   // ======================================
 
+  function getDisplayName(user) {
+    return (
+      user?.user_metadata?.display_name ||
+      user?.email?.split("@")[0] ||
+      "ユーザー"
+    );
+  }
+
+  function showMessage(message, isError = false) {
+    authMessage.textContent = message;
+    authMessage.style.color = isError ? "#d93025" : "#188038";
+  }
+
+  function showAuthModal(register = false) {
+    isRegisterMode = register;
+
+    authForm.reset();
+    showMessage("");
+
+    authTitle.textContent = register ? "新規登録" : "ログイン";
+
+    authDescription.textContent = register
+      ? "JIWA TUBEのアカウントを作成しよう！"
+      : "JIWA TUBEにログインしよう！";
+
+    authSubmit.textContent = register ? "アカウントを作成" : "ログイン";
+
+    authSwitch.textContent = register
+      ? "すでにアカウントを持っている場合はこちら"
+      : "アカウントを持っていない場合はこちら";
+
+    usernameField.hidden = !register;
+    authUsername.required = register;
+
+    authPassword.autocomplete = register
+      ? "new-password"
+      : "current-password";
+
+    authModal.classList.add("show");
+  }
+
+  function hideAuthModal() {
+    authModal.classList.remove("show");
+  }
+
   function showUploadModal() {
-    if (uploadModal) {
-      uploadModal.classList.add("show");
+    if (!currentUser) {
+      showAuthModal(false);
+      showMessage("動画を投稿するにはログインしてください。", true);
+      return;
     }
+
+    uploadModal.classList.add("show");
   }
 
   function hideUploadModal() {
-    if (uploadModal) {
-      uploadModal.classList.remove("show");
+    uploadModal.classList.remove("show");
+  }
+
+  // ======================================
+  // AUTH UI
+  // ======================================
+
+  function updateAuthUI() {
+    authArea.innerHTML = "";
+
+    if (currentUser) {
+      const name = document.createElement("span");
+      name.className = "auth-user";
+      name.textContent = getDisplayName(currentUser);
+
+      const logoutButton = document.createElement("button");
+      logoutButton.className = "auth-button";
+      logoutButton.textContent = "ログアウト";
+
+      logoutButton.addEventListener("click", logout);
+
+      authArea.appendChild(name);
+      authArea.appendChild(logoutButton);
+
+      return;
     }
-  }
 
-  if (openUpload) {
-    openUpload.addEventListener("click", showUploadModal);
-  }
+    const loginButton = document.createElement("button");
+    loginButton.className = "auth-button primary";
+    loginButton.textContent = "ログイン / 登録";
 
-  if (emptyUpload) {
-    emptyUpload.addEventListener("click", showUploadModal);
-  }
-
-  if (closeUpload) {
-    closeUpload.addEventListener("click", hideUploadModal);
-  }
-
-  if (uploadModal) {
-    uploadModal.addEventListener("click", (event) => {
-      if (event.target === uploadModal) {
-        hideUploadModal();
-      }
+    loginButton.addEventListener("click", () => {
+      showAuthModal(false);
     });
+
+    authArea.appendChild(loginButton);
   }
+
+  // ======================================
+  // REGISTER / LOGIN
+  // ======================================
+
+  authSwitch.addEventListener("click", () => {
+    showAuthModal(!isRegisterMode);
+  });
+
+  openLogin?.addEventListener("click", () => {
+    showAuthModal(false);
+  });
+
+  closeAuth?.addEventListener("click", hideAuthModal);
+
+  authModal.addEventListener("click", event => {
+    if (event.target === authModal) {
+      hideAuthModal();
+    }
+  });
+
+  authForm.addEventListener("submit", async event => {
+    event.preventDefault();
+
+    const email = authEmail.value.trim();
+    const password = authPassword.value;
+    const username = authUsername.value.trim();
+
+    authSubmit.disabled = true;
+    authSubmit.textContent = "処理中...";
+
+    showMessage("");
+
+    try {
+      if (isRegisterMode) {
+
+        if (!username || username.length > 30) {
+          throw new Error("ユーザー名は1〜30文字で入力してください。");
+        }
+
+        const { data, error } =
+          await supabaseClient.auth.signUp({
+            email,
+            password,
+            options: {
+              data: {
+                display_name: username
+              }
+            }
+          });
+
+        if (error) throw error;
+
+        if (data.session) {
+          currentUser = data.user;
+          updateAuthUI();
+          hideAuthModal();
+
+          alert("アカウントを作成しました！");
+        } else {
+          showMessage(
+            "登録を受け付けました。メール確認設定がOFFか確認してください。",
+            false
+          );
+        }
+
+      } else {
+
+        const { data, error } =
+          await supabaseClient.auth.signInWithPassword({
+            email,
+            password
+          });
+
+        if (error) throw error;
+
+        currentUser = data.user;
+
+        updateAuthUI();
+        hideAuthModal();
+
+        alert("ログインしました！");
+      }
+
+    } catch (error) {
+      console.error("Auth error:", error);
+      showMessage(error.message || "認証に失敗しました。", true);
+
+    } finally {
+      authSubmit.disabled = false;
+      authSubmit.textContent = isRegisterMode
+        ? "アカウントを作成"
+        : "ログイン";
+    }
+  });
+
+  // ======================================
+  // LOGOUT
+  // ======================================
+
+  async function logout() {
+    const { error } = await supabaseClient.auth.signOut();
+
+    if (error) {
+      alert("ログアウトに失敗しました。");
+      console.error(error);
+      return;
+    }
+
+    currentUser = null;
+    updateAuthUI();
+    hideUploadModal();
+
+    alert("ログアウトしました。");
+  }
+
+  // ======================================
+  // SESSION
+  // ======================================
+
+  async function initializeAuth() {
+    const { data, error } =
+      await supabaseClient.auth.getSession();
+
+    if (error) {
+      console.error("Session error:", error);
+    }
+
+    currentUser = data?.session?.user || null;
+    updateAuthUI();
+
+    supabaseClient.auth.onAuthStateChange(
+      (_event, session) => {
+        currentUser = session?.user || null;
+        updateAuthUI();
+      }
+    );
+  }
+
+  // ======================================
+  // MODALS
+  // ======================================
+
+  openUpload?.addEventListener("click", showUploadModal);
+  emptyUpload?.addEventListener("click", showUploadModal);
+  closeUpload?.addEventListener("click", hideUploadModal);
+
+  uploadModal.addEventListener("click", event => {
+    if (event.target === uploadModal) {
+      hideUploadModal();
+    }
+  });
 
   // ======================================
   // VIDEO CARD
@@ -89,7 +349,6 @@ document.addEventListener("DOMContentLoaded", () => {
     card.dataset.title = video.title || "";
     card.dataset.category = video.category || "other";
 
-    // Video player
     const player = document.createElement("video");
     player.className = "video-player";
     player.src = video.video_url;
@@ -97,7 +356,6 @@ document.addEventListener("DOMContentLoaded", () => {
     player.preload = "metadata";
     player.playsInline = true;
 
-    // Information area
     const info = document.createElement("div");
     info.className = "video-info";
 
@@ -141,7 +399,6 @@ document.addEventListener("DOMContentLoaded", () => {
 
     let filteredVideos = [...videos];
 
-    // Category filter
     if (
       currentCategory !== "all" &&
       currentCategory !== "popular" &&
@@ -152,7 +409,6 @@ document.addEventListener("DOMContentLoaded", () => {
       );
     }
 
-    // Keyword filter
     if (currentKeyword) {
       const keyword = currentKeyword.toLowerCase();
 
@@ -169,18 +425,12 @@ document.addEventListener("DOMContentLoaded", () => {
       });
     }
 
-    // Display title
     if (sectionTitle) {
-      if (currentKeyword) {
-        sectionTitle.textContent =
-          `「${currentKeyword}」の検索結果`;
-      } else {
-        sectionTitle.textContent =
-          categoryNames[currentCategory] || "動画";
-      }
+      sectionTitle.textContent = currentKeyword
+        ? `「${currentKeyword}」の検索結果`
+        : categoryNames[currentCategory] || "動画";
     }
 
-    // Empty state
     if (filteredVideos.length === 0) {
       const empty = document.createElement("div");
       empty.className = "empty-state";
@@ -202,19 +452,16 @@ document.addEventListener("DOMContentLoaded", () => {
       return;
     }
 
-    // Create cards
     filteredVideos.forEach(video => {
       videoGrid.appendChild(createVideoCard(video));
     });
   }
 
   // ======================================
-  // LOAD VIDEOS FROM SERVER
+  // LOAD VIDEOS
   // ======================================
 
   async function loadVideos() {
-    if (!videoGrid) return;
-
     videoGrid.innerHTML = "";
 
     const loading = document.createElement("div");
@@ -236,7 +483,6 @@ document.addEventListener("DOMContentLoaded", () => {
       }
 
       videos = result.videos;
-
       renderVideos();
 
       console.log("JIWA TUBE: Videos loaded", videos.length);
@@ -260,24 +506,17 @@ document.addEventListener("DOMContentLoaded", () => {
   // ======================================
 
   function searchVideos() {
-    currentKeyword = searchInput
-      ? searchInput.value.trim()
-      : "";
-
+    currentKeyword = searchInput.value.trim();
     renderVideos();
   }
 
-  if (searchButton) {
-    searchButton.addEventListener("click", searchVideos);
-  }
+  searchButton?.addEventListener("click", searchVideos);
 
-  if (searchInput) {
-    searchInput.addEventListener("keydown", event => {
-      if (event.key === "Enter") {
-        searchVideos();
-      }
-    });
-  }
+  searchInput?.addEventListener("keydown", event => {
+    if (event.key === "Enter") {
+      searchVideos();
+    }
+  });
 
   // ======================================
   // CATEGORY
@@ -285,44 +524,136 @@ document.addEventListener("DOMContentLoaded", () => {
 
   navItems.forEach(item => {
     item.addEventListener("click", () => {
-
-      navItems.forEach(nav => {
-        nav.classList.remove("active");
-      });
+      navItems.forEach(nav => nav.classList.remove("active"));
 
       item.classList.add("active");
 
       currentCategory = item.dataset.category || "all";
       currentKeyword = "";
 
-      if (searchInput) {
-        searchInput.value = "";
-      }
+      searchInput.value = "";
 
       renderVideos();
     });
   });
 
   // ======================================
-  // UPLOAD FORM
+  // VIDEO UPLOAD
   // ======================================
 
-  if (uploadForm) {
-    uploadForm.addEventListener("submit", event => {
-      event.preventDefault();
+  uploadForm.addEventListener("submit", async event => {
+    event.preventDefault();
 
-      alert(
-        "動画投稿機能は現在準備中です。\n次のアップデートで実装予定です！"
+    if (!currentUser) {
+      hideUploadModal();
+      showAuthModal(false);
+      showMessage("投稿するにはログインしてください。", true);
+      return;
+    }
+
+    const file = document.getElementById("video-file").files[0];
+
+    if (!file) {
+      alert("動画ファイルを選択してください。");
+      return;
+    }
+
+    const submitButton = uploadForm.querySelector(
+      'button[type="submit"]'
+    );
+
+    submitButton.disabled = true;
+    submitButton.textContent = "投稿中...";
+
+    try {
+      const {
+        data: sessionData,
+        error: sessionError
+      } = await supabaseClient.auth.getSession();
+
+      if (sessionError) throw sessionError;
+
+      const accessToken = sessionData.session?.access_token;
+
+      if (!accessToken) {
+        throw new Error("ログイン情報がありません。再ログインしてください。");
+      }
+
+      const formData = new FormData();
+
+      formData.append("video", file);
+      formData.append(
+        "title",
+        document.getElementById("video-title").value.trim()
       );
-    });
-  }
+
+      formData.append(
+        "uploader",
+        document.getElementById("uploader-name").value.trim() ||
+        getDisplayName(currentUser)
+      );
+
+      formData.append(
+        "description",
+        document.getElementById("video-description").value.trim()
+      );
+
+      formData.append(
+        "category",
+        document.getElementById("video-category").value
+      );
+
+      const response = await fetch("/api/upload", {
+        method: "POST",
+        headers: {
+          Authorization: `Bearer ${accessToken}`
+        },
+        body: formData
+      });
+
+      const result = await response.json();
+
+      if (!response.ok || !result.success) {
+        throw new Error(
+          result.message || "動画の投稿に失敗しました。"
+        );
+      }
+
+      alert("動画を投稿しました！");
+
+      uploadForm.reset();
+      hideUploadModal();
+
+      currentCategory = "all";
+      currentKeyword = "";
+      searchInput.value = "";
+
+      navItems.forEach(item => {
+        item.classList.toggle(
+          "active",
+          item.dataset.category === "all"
+        );
+      });
+
+      await loadVideos();
+
+    } catch (error) {
+      console.error("Upload error:", error);
+      alert(error.message || "動画の投稿に失敗しました。");
+
+    } finally {
+      submitButton.disabled = false;
+      submitButton.textContent = "投稿する";
+    }
+  });
 
   // ======================================
   // INITIALIZATION
   // ======================================
 
-  console.log("JIWA TUBE FRONTEND 2.0");
+  console.log("JIWA TUBE FRONTEND 3.0");
 
-  loadVideos();
+  await initializeAuth();
+  await loadVideos();
 
 });
