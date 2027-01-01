@@ -23,6 +23,7 @@ if (!supabaseUrl || !supabaseKey) {
 
 const supabase = createClient(supabaseUrl, supabaseKey);
 
+// 動画ファイルの受け取り設定
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: {
@@ -45,14 +46,13 @@ const upload = multer({
   }
 });
 
+// 投稿用の簡易認証
+// テスト専用。一般公開前には本格的な認証が必要。
 function checkUploadToken(req, res, next) {
   const receivedToken = req.headers["x-upload-token"];
 
-  if (
-    !uploadToken ||
-    !receivedToken ||
-    receivedToken !== uploadToken
-  ) {
+  if (!uploadToken || !receivedToken ||
+      receivedToken !== uploadToken) {
     return res.status(401).json({
       success: false,
       message: "投稿する権限がありません。"
@@ -67,12 +67,11 @@ app.get("/", (req, res) => {
   res.sendFile(path.join(__dirname, "index.html"));
 });
 
-// サーバー状態確認
+// 接続確認
 app.get("/api/status", (req, res) => {
   res.json({
     success: true,
     service: "JIWA TUBE",
-    version: "2.0.0",
     storage: "connected"
   });
 });
@@ -113,6 +112,7 @@ app.get("/api/videos", async (req, res) => {
       success: true,
       videos: videos.filter(Boolean)
     });
+
   } catch (error) {
     console.error("List error:", error);
 
@@ -185,6 +185,7 @@ app.post(
 
       uploadedFilePath = fileName;
 
+      // Storageに動画を保存
       const { error: storageError } = await supabase.storage
         .from("videos")
         .upload(fileName, req.file.buffer, {
@@ -194,18 +195,18 @@ app.post(
 
       if (storageError) throw storageError;
 
-      const { data: video, error: databaseError } =
-        await supabase
-          .from("videos")
-          .insert({
-            title,
-            uploader: uploader || "匿名",
-            description,
-            category,
-            file_path: fileName
-          })
-          .select()
-          .single();
+      // データベースに動画情報を保存
+      const { data: video, error: databaseError } = await supabase
+        .from("videos")
+        .insert({
+          title,
+          uploader: uploader || "匿名",
+          description,
+          category,
+          file_path: fileName
+        })
+        .select()
+        .single();
 
       if (databaseError) throw databaseError;
 
@@ -218,6 +219,7 @@ app.post(
     } catch (error) {
       console.error("Upload error:", error);
 
+      // DB保存に失敗した場合は動画ファイルも削除
       if (uploadedFilePath) {
         await supabase.storage
           .from("videos")
@@ -242,6 +244,7 @@ app.use((error, req, res, next) => {
   });
 });
 
+// サーバー起動
 app.listen(PORT, "0.0.0.0", () => {
-  console.log(`JIWA TUBE v2.0.0 running on port ${PORT}`);
+  console.log(`JIWA TUBE running on port ${PORT}`);
 });
